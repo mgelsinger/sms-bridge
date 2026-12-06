@@ -20,14 +20,14 @@ Last updated: 2026-12-05.
   hardware (Pixel 9 Pro Fold, Android 17, and his Windows PC); results and
   what was found on the way are in [PHASE-2.md](PHASE-2.md) and
   [PHASE-3.md](PHASE-3.md).
-- Running: the PC on dev-af5621c since 20:28 on 2026-11-20 (checked:
-  connected, 44 conversations, store at step 7, the new controls present),
-  the phone on dev-515ffc0 since 20:45 (the companion link; permissions
-  kept, PC reconnected in a second), dev-a04794c before that. Before that
-  both had dev-fcd3328 that evening; the phone had dev-969c085
-  and the PC dev-0351f88 earlier that day, both dev-5e591cf from 2026-11-11
-  before that), paired, and in
-  ordinary daily use. Texts arrive overnight with the taskbar dot; texts sent
+- Running before the migration, paired and in ordinary daily use (still
+  connected on 2026-12-05, 47 conversations):
+  the PC on dev-af5621c since 2026-11-20 (store at step 7), which is gone
+  with the old PC;
+  the phone on dev-515ffc0 since 2026-11-20 (the companion link), which
+  stays as it is. The newest release, dev-8660280, is the same code as both
+  (only docs changed after them). Earlier builds: dev-fcd3328, dev-a04794c,
+  dev-969c085 and dev-0351f88 on 2026-11-20, dev-5e591cf from 2026-11-11. Texts arrive overnight with the taskbar dot; texts sent
   from the PC go out once.
 - Mickey will not run the Wi-Fi-drop-mid-send check on his real phone. It is
   accepted on emulator evidence (DECISIONS.md, "Phase 3 gate"). Do not ask
@@ -96,6 +96,21 @@ Last updated: 2026-12-05.
   fills in the plan, newest first.
 
 ## Open items
+
+- Next, without the owner, in this order: (1) a "Pair again" route on the
+  PC that opens the pairing screen without Unpair, so a store copied to a
+  new PC, or one whose token is gone, keeps its pins, mutes, read marks and
+  scheduled texts when the same phone is paired again (today the only way
+  back is Unpair, which deletes them; HANDOFF.md, section 2); with a
+  regression test. (2) The three open Dependabot pull requests (#13 cargo,
+  #14 npm, #15 gradle): merge what CI passes, close what is a toolchain
+  migration. (3) PLAN.md asks for `cargo audit` and a Gradle dependency
+  check in CI; neither workflow has them. (4) Delete the merged branch
+  `worktree-features-media` on GitHub. Everything else waits for the owner
+  at his desk (below, and [CALLS-DESK.md](CALLS-DESK.md)).
+- Phase 6 closes (`docs/PHASE-6.md`, and with it the `phase-6` tag) when
+  Part A of CALLS-DESK.md passes on his hardware. The PC window's call
+  views have been seen only in tests, never in the real app against a phone.
 
 - Built on 2026-11-20 after "keep building until there is nothing left to
   build" (DECISIONS.md, "Everything both ways"), PC only, CI-tested, not yet
@@ -202,9 +217,10 @@ Last updated: 2026-12-05.
   step 2: the build is installed. It asks for nothing until he taps "Allow
   calls"; until then the PC says calls are not allowed on the phone and texts
   are untouched.
-- Calls, phase 7: the Bluetooth experiment is not run. `tools/calls-probe` is
-  built (`tools/calls-probe/target/release/calls-probe.exe` on this PC) and
-  runs end to end with `--no-phone`. Known without the phone: the PC has a
+- Calls, phase 7: the Bluetooth experiment is not run. `tools/calls-probe`
+  has to be built again on the new PC before Part B
+  (`cargo build --release` in `tools/calls-probe`; CI does not build it). It
+  ran end to end with `--no-phone` on the old PC. Known without the phone: the PC has a
   Bluetooth radio, no phone is paired to it, and Windows' calling classes
   answer from an unpackaged process. Part B of CALLS-DESK.md.
 - Calls, not built: the PC cannot silence the ringer (needs the dialer role)

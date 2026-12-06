@@ -18,3 +18,5 @@ desktop/src-tauri/gen/
 .DS_Store
 Thumbs.db
 !android/app/dev-debug.keystore
+# Agent tooling (worktrees, local settings)
+.claude/

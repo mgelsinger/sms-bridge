@@ -3,7 +3,10 @@
 # keeping its data, permissions and pairing (adb install -r).
 #
 # Usage: tools/scripts/install.sh [dev-<sha>]
-#   With no argument, the newest "Dev build" release is used.
+#   With no argument, the newest "Dev build" release that has an APK is used. (The
+#   installer and the APK are published by two CI runs, so the very newest release can
+#   lack the APK for some minutes, or for good if the emulator tests failed.)
+#   An older build than the installed one is refused by Android as a downgrade.
 # Needs: the GitHub CLI (gh), adb on PATH or under $ANDROID_HOME/platform-tools, and
 # exactly one device attached (or ANDROID_SERIAL set to choose one).
 set -euo pipefail
@@ -31,9 +34,16 @@ if [ -z "${ANDROID_SERIAL:-}" ]; then
 fi
 
 tag="${1:-}"
+case "$tag" in
+  "" | dev-[0-9a-f]*) ;;
+  *)
+    echo "Expected a dev-<sha> tag, got: $tag" >&2
+    exit 2
+    ;;
+esac
 if [ -z "$tag" ]; then
-  tag=$(gh release list --repo "$REPO" --limit 30 --json tagName,createdAt \
-    --jq '[.[] | select(.tagName | startswith("dev-"))] | sort_by(.createdAt) | last | .tagName')
+  tag=$(gh api "repos/$REPO/releases?per_page=30" \
+    --jq '[.[] | select(.tag_name | startswith("dev-")) | select(any(.assets[]; .name | endswith(".apk")))] | sort_by(.created_at) | last | .tag_name')
 fi
 if [ -z "$tag" ] || [ "$tag" = "null" ]; then
   echo "No dev build found in $REPO releases." >&2
@@ -42,7 +52,10 @@ fi
 
 dir=$(mktemp -d)
 trap 'rm -rf "$dir"' EXIT
-gh release download "$tag" --repo "$REPO" --pattern "*.apk" --dir "$dir"
+gh release download "$tag" --repo "$REPO" --pattern "*.apk" --dir "$dir" || {
+  echo "Release $tag could not be downloaded, or has no APK." >&2
+  exit 1
+}
 apk=$(find "$dir" -name "*.apk" | head -n 1)
 if [ -z "$apk" ]; then
   echo "Release $tag has no APK." >&2

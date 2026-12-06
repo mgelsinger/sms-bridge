@@ -9,9 +9,10 @@ particular one: [CLAUDE.md](../CLAUDE.md) is plain working rules,
 [AGENTS.md](../AGENTS.md) points at it, and the `Co-Authored-By` lines in
 commits are attribution only.
 
-Read order for a new session: this file once, then
-[STATUS.md](STATUS.md) (the current state), [PLAN.md](PLAN.md) (the roadmap),
-and [DECISIONS.md](DECISIONS.md) (why things are the way they are, newest
+Read order: this file, then [STATUS.md](STATUS.md) (the current state),
+[PLAN.md](PLAN.md) (the roadmap; it is the original brief, and where it
+disagrees with STATUS.md or DECISIONS.md, those win), and
+[DECISIONS.md](DECISIONS.md) (why things are the way they are, newest
 first).
 
 ## 1. What GitHub holds, and what it does not
@@ -21,20 +22,48 @@ On GitHub (`mgelsinger/sms-bridge`, public, default branch `main`):
 - All source, tests, the protocol spec with its schemas and fixtures, and the
   docs. There was no unpushed commit, stash, or local-only branch when this
   was written.
-- Tags `phase-0` to `phase-4`, set by CI on the commit that adds
+- Tags `phase-0` to `phase-4`. CI sets `phase-N` on the commit that adds
   `docs/PHASE-N.md`.
-- A prerelease `dev-<sha>` for every green push to `main`, each with the
-  phone app (`.apk`) and the Windows installer (`-setup.exe`). These are how
-  the apps reach the devices; nothing has to be built locally to reinstall.
+- A prerelease `dev-<sha>` for every green push to `main`. The Windows
+  installer (`SMS-Bridge-dev-<sha>-setup.exe`) and the phone app
+  (`sms-bridge-dev-<sha>.apk`) are added by two separate CI runs, so the
+  newest entry can show only the installer for some minutes, or for good if
+  the emulator tests failed. Use the newest entry that lists the file you
+  need. All are prereleases, so there is no "latest" release and
+  `gh release view` needs the tag. These builds are how the apps reach the
+  devices; nothing has to be built locally to reinstall.
+- The abandoned Android 17 CI experiment (DECISIONS.md, "Phase 4") is not on
+  any branch. Its workflow is still fetchable:
+  `git fetch origin refs/pull/10/head`.
+
+GitHub-side settings, which a clone does not carry (checked 2026-12-05):
+none are needed. There are no Actions secrets, variables or environments,
+no branch protection or rulesets, and no deploy keys. The workflows use only
+the built-in token: its default is read-only and the publishing jobs ask for
+`contents: write` themselves. Dev builds are signed with the committed
+`android/app/dev-debug.keystore` (a public development key, not a release
+key), so every CI build installs over every other. The phone app's version
+code is the `android` workflow's run number (79 at dev-8660280). Renaming
+`.github/workflows/android-build.yml` or moving to a new repository can
+start that count again at 1, and the phone then refuses the build as a
+downgrade: add an offset to `versionCode` in `android/app/build.gradle.kts`
+in the same change.
 
 Never on GitHub, on purpose:
 
 - The PC app's local message store and its pairing. They are the owner's
   private texts and a credential. Section 2 says how they come back.
-- Build output, `node_modules`, the Android SDK, the emulator image. All of
-  it is reinstalled or rebuilt (section 3).
-- Any signing key. None exists: dev builds use a public development key and
-  signed releases were deferred (STATUS.md, "Signed releases").
+- Build output, `node_modules`, the Android SDK, the emulator image, and
+  the built `tools/calls-probe` program. All of it is reinstalled or rebuilt
+  (section 3).
+- Any release signing key. None exists: signed releases were deferred
+  (STATUS.md, "Signed releases").
+
+What no document can hold: the owner's GitHub sign-in (password, second
+factor, recovery codes). The logins saved on a PC (`gh`, Git Credential
+Manager) go with that PC. On a new one, `gh auth login` and a browser
+sign-in bring them back, so the second factor and the recovery codes must
+exist somewhere other than the old PC.
 
 ## 2. Getting the apps running again
 
@@ -42,36 +71,73 @@ The phone is the source of truth. If only the PC changes, no text is lost.
 
 New or wiped PC:
 
-1. Download the newest "Dev build" from the repository's Releases page and
-   run the `-setup.exe`. It installs per user, without an administrator
-   prompt. SmartScreen warns because the installer is unsigned: More info,
-   Run anyway.
-2. On the phone, open SMS Bridge and tap **Pair a PC**. On the PC, pick the
-   phone (or type its address), compare the fingerprint, and enter the
-   six-digit code. Approve on the phone.
+1. Open the repository's Releases page, take the newest "Dev build" that
+   lists a file ending in `-setup.exe`, and run that file. It installs for
+   the current user only, without an administrator prompt. SmartScreen warns
+   because the installer is unsigned: More info, Run anyway.
+2. Phone and PC must be on the same network. On the phone, open SMS Bridge
+   and tap **Pair a PC**. On the PC, pick the phone from the list (or type
+   the address the phone shows), compare the fingerprint groups with the
+   phone's screen, tick "Every group matches what the phone shows", type
+   the six-digit code, and click Pair. Then tap **Allow** on the phone. The same
+   steps, with what to do when the PC cannot find the phone, are in
+   [DESK-CHECKLIST.md](DESK-CHECKLIST.md).
 3. The PC fetches the conversations again from the phone. The first sync
    took about 20 seconds for 30 conversations.
 4. On the phone, under **Paired PCs**, tap **Revoke** on the old PC's entry.
+   Revoke acts at once, without asking. If two entries carry the same name,
+   the old one has the older "Paired" date.
 5. If the phone had the old PC linked under **Verification codes**, tap
-   **Unlink** and link the new PC (STATUS.md has the steps).
+   **Unlink**, pair the phone with the new PC in Windows' Bluetooth settings,
+   and link again (STATUS.md has the steps).
+6. On the phone, under Developer options, Wireless debugging, Paired
+   devices, remove the old PC, and switch Wireless debugging off until an
+   agent needs it again.
+7. If the old PC or its drive is leaving the owner's hands, erase it
+   properly (Windows "Reset this PC", Remove everything, Clean data). It
+   holds a copy of every text in the clear and, until step 4, a working
+   pairing token.
 
-What does not come back on a new PC, because it was this PC's own: pinned
+What does not come back on a new PC, because it was that PC's own: pinned
 and muted conversations, drafts, texts scheduled for later, and which
-conversations were read on the PC. To keep them, copy the folder
-`%LOCALAPPDATA%\io.github.mgelsinger.smsbridge` to the same place on the new
-PC before first start. The pairing itself is not in that folder (the token
-is in Windows Credential Manager), so pairing is done again either way.
+conversations were read on the PC. A text scheduled on the old PC that has
+not gone out yet is never sent: send it or write it down before the wipe.
+
+Copying `%LOCALAPPDATA%\io.github.mgelsinger.smsbridge` to the new PC does
+not bring these back with builds up to dev-8660280. The pairing token is not
+in that folder (it is in Windows Credential Manager), so a copied store
+starts as "This PC was removed on the phone. Pair again.", and the only way
+to the pairing screen is Unpair in the status menu, which deletes the stored
+conversations and with them pins, mutes, read marks and scheduled texts.
+Only drafts and the status-menu switches survive. If a copy is made anyway:
+quit SMS Bridge from its tray icon first, copy the whole folder to a private
+drive, and never put it in this repository. A "Pair again" route that keeps
+the store when the same phone is paired again is an open item in STATUS.md.
 
 New or wiped phone:
 
 1. Open the `.apk` from the same release on the phone and install it.
-2. Grant the permissions it asks for. Android treats SMS access as a
-   restricted setting for sideloaded apps: if the prompt is refused, open App
-   info, the three-dot menu, "Allow restricted settings", and grant again.
-   Allow it to ignore battery optimization when asked.
-3. Tap **Turn on**, then pair the PC as above.
+2. Open SMS Bridge and tap **Grant permissions**; allow SMS, contacts and
+   notifications. Android treats SMS access as a restricted setting for
+   sideloaded apps: if it refuses, open App info, the three-dot menu, "Allow
+   restricted settings", go back and grant again. Tap **Allow background use** and accept.
+3. Tap **Turn on**, then pair the PC as above. On the PC, the old pairing is
+   refused; choose Unpair in the status menu and pair again.
 4. In Google Messages, RCS chats stay off (DECISIONS.md, "RCS"), or texts
    sent as RCS never reach the bridge.
+
+Updating the apps later, with data and pairing kept:
+
+- Phone: `tools/scripts/install.sh` with the phone attached to adb (an
+  `adb install -r` of the newest dev build that has an APK). The app
+  restarts its service by itself. Or open the `.apk` on the phone.
+- PC: download the `-setup.exe` (`gh release download dev-<sha> --repo
+  mgelsinger/sms-bridge --pattern "*setup.exe"`), quit the app from its tray
+  icon, copy the `sms-bridge.db*` files in
+  `%LOCALAPPDATA%\io.github.mgelsinger.smsbridge` into a
+  `backup-before-<sha>` folder beside them (never open them), run the
+  installer with `/S` for a silent install, start the app, and confirm it
+  shows Connected.
 
 ## 3. Setting up a development machine
 
@@ -82,11 +148,23 @@ Needed:
 - Rust, stable toolchain (1.82 or newer), with the MSVC build tools on
   Windows. WebView2 is part of Windows 11.
 - For Android work: a JDK (CI uses 17; 21 also worked) with `JAVA_HOME`
-  set, and the Android SDK with `ANDROID_HOME` set. The SDK needs the
-  command-line tools, platform-tools, the emulator, platform and build-tools
-  35, and for the emulator the image
-  `system-images;android-34;google_apis;x86_64`. The emulator used here was
-  an AVD named `smsbridge34` on that image.
+  pointing at it, and the Android SDK with `ANDROID_HOME` pointing at it
+  (normally `%LOCALAPPDATA%\Android\Sdk`). `adb` and `emulator` are not on
+  PATH by default: call them by full path or add `platform-tools` and
+  `emulator` to PATH. The emulator needs the "Windows Hypervisor Platform"
+  feature switched on.
+
+Versions that worked on the old machine: Node 22.22, Rust 1.96, JDK 21,
+gh 2.93, git 2.54.
+
+Android SDK and emulator, from the command-line tools (accept the licences
+when asked; the Android Gradle Plugin fetches the build-tools it needs):
+
+```sh
+sdkmanager "platform-tools" "emulator" "platforms;android-35" "system-images;android-34;google_apis;x86_64"
+avdmanager create avd -n smsbridge34 -k "system-images;android-34;google_apis;x86_64" -d pixel_6
+emulator -avd smsbridge34
+```
 
 Then:
 
@@ -97,16 +175,21 @@ npm ci
 npm run protocol:check                         # fixtures against schemas
 npm test                                       # schema checks and mock phone
 cd desktop && npm ci && npm test               # window tests
+npm run typecheck
 cargo test -p sms-bridge-core                  # PC core, needs the root npm ci
 cd ../android && ./gradlew testDebugUnitTest   # phone JVM tests
 ```
+
+Every one of the device-free commands above was run green from a fresh
+clone on 2026-12-05.
 
 Most work needs no devices at all: CI builds both apps, runs the JVM tests,
 the emulator tests and the Windows build, and publishes the dev build.
 
 Local Android builds: set `GITHUB_RUN_NUMBER` to a number at least as high
 as the installed build's version code (9000 worked), or installing over a CI
-build fails as a downgrade.
+build fails as a downgrade. To instrument the installed app with a locally
+built test APK, set it equal to the installed version code.
 
 ## 4. The test rig, and what it taught
 
@@ -118,20 +201,33 @@ Emulator against the installed Windows app, on one PC:
   then `adb forward tcp:8765 tcp:8765`, and pair the PC app with
   `127.0.0.1:8765`. Discovery (mDNS) does not cross this.
 - Never run `svc wifi disable` on the emulator: Wi-Fi is its only interface
-  and adb dies with it. To imitate a dropped connection, DROP port 8765 with
-  iptables inside the emulator on a timer.
+  and adb dies with it; only restarting the emulator recovers. To imitate a
+  dropped connection, DROP port 8765 with iptables inside the emulator on a
+  timer.
 - Inject a text: `adb emu sms send +15555550100 "hello"`.
+- Drive the emulator's screen with
+  [tools/dev/phone-ui.ps1](../tools/dev/phone-ui.ps1) (`uiautomator dump`
+  for labels and bounds, `input tap` for taps). Emulator only.
 - `connectedDebugAndroidTest` uninstalls the app afterwards, so the
   emulator's pairing is lost.
 - Compose does not answer `findAccessibilityNodeInfosByText`; instrumented
   tests walk the node tree.
+- In Git Bash, paths that start with `/` in adb arguments get rewritten to
+  Windows paths. Prefix the command with `MSYS_NO_PATHCONV=1`.
 
 Driving the installed Windows app without a person:
 
-- Start it with the environment variable
-  `WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS=--remote-debugging-port=9223` and
-  use [tools/dev/cdp.mjs](../tools/dev/cdp.mjs), which reads the window's
-  text, clicks by label, and evaluates JavaScript in it.
+- Quit SMS Bridge from its tray icon first: only one copy runs, so a second
+  start only shows the running one and the port never opens. Start it with
+  the environment variable
+  `WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS=--remote-debugging-port=9223` set
+  for that one process (never with `setx`), and use
+  [tools/dev/cdp.mjs](../tools/dev/cdp.mjs) (Node 22 or newer): `state`,
+  `wait`, `click`, `type`, `eval`, `file`. Afterwards quit and start the app
+  normally so the port is closed.
+- On the owner's real PC never print the window's text: it is his messages
+  and numbers. The tool refuses `text` unless told otherwise. Use `state`,
+  `wait`, `click`, and `eval` expressions that return ids, counts and flags.
   `window.__TAURI_INTERNALS__.invoke('app_state')` returns the connection
   state.
 - A `window.confirm` (Unpair) blocks the page. Evaluate
@@ -142,65 +238,87 @@ Driving the installed Windows app without a person:
 
 The real phone, without a USB data cable (adb Wireless debugging):
 
-- The owner turns on Wireless debugging and opens "Pair device with pairing
-  code". The pairing box closes quickly, so find its port right before
-  pairing: `adb mdns services` lists `_adb-tls-pairing`, then
-  `adb pair <address>:<port>` and he types the code. Then `adb connect` to
-  the `_adb-tls-connect` port. Ports change every session. Once paired, adb
-  reconnects by itself while Wireless debugging is on.
-- Install a build with `tools/scripts/install.sh` (an `adb install -r` of
-  the newest dev build), which keeps data, permissions and pairing. The app
-  restarts its service by itself after an update.
+- The owner switches on Wireless debugging (Settings, System, Developer
+  options) and opens "Pair device with pairing code". Run
+  [tools/dev/adb-pair.ps1](../tools/dev/adb-pair.ps1) in a terminal he can
+  type into: it finds the pairing port (`adb mdns services` lists
+  `_adb-tls-pairing`), runs `adb pair`, he types the code, and it connects
+  to the `_adb-tls-connect` port. The pairing box closes quickly, so the
+  port is looked up right before pairing. Ports change every session. Once
+  paired, adb reconnects by itself while Wireless debugging is on.
+- Set `ANDROID_SERIAL` to the phone's entry from `adb devices` so every
+  command goes to it and nothing else.
+- Install a build with `tools/scripts/install.sh`, which keeps data,
+  permissions and pairing.
 - To see what the app's own user id can read from a provider without
   touching its data: build `assembleDebugAndroidTest`, install only the test
   APK, run `am instrument -e class ...` against the installed app, read
-  logcat, uninstall the test APK.
+  logcat, uninstall the test APK. This works because both carry the
+  committed dev key. `run-as ... content query` is blocked.
 - Never run Gradle's connected tests while the real phone is attached to
   adb. Gradle runs them on every attached device, they send texts, and they
-  uninstall the app. Check `adb devices` first.
+  uninstall the app. adb also reconnects to a paired phone by itself. Let CI
+  run them, or start the adb server with `ADB_MDNS=0` and confirm that
+  `adb devices` lists only the emulator.
 - On that phone, while it dozes, every provider query costs 70 to 400 ms.
   Count queries; anything per conversation or per message is a problem.
 
 ## 5. Working with the owner
 
-Mickey is the owner and only user. These are his standing preferences, in
-his words where quoted, with the date. They are as binding as the rules in
-CLAUDE.md.
+Mickey is the owner and only user. The first four points are his decisions,
+quoted with their dates. The rest are how earlier sessions learned to work
+with him: the quotes are his, the rules drawn from them are the agent's
+reading. All of it is as binding as the rules in CLAUDE.md until he says
+otherwise.
 
-- **Everything goes to `main` and is pushed.** 2026-11-20: "I would like
+His decisions:
+
+- **Everything goes to `main` and is pushed.** 2026-11-20: "this isn't
+  going to some high-end company for production or something. I would like
   everything to pretty much always be merged into main and pushed. We can
-  work out bugs as we run into them." Finished work with green CI is pushed
-  without asking. A branch or draft pull request is fine to prove a risky
-  change on CI, and is merged as soon as it passes. Say what was not
-  verified on his real devices. Destructive git (force-pushing `main`,
-  rewriting history) still needs his explicit yes.
+  work out bugs as we run into them." A branch or draft pull request is
+  fine to prove a risky change on CI, and is merged as soon as it passes.
+  Say what was not verified on his real devices. Destructive git
+  (force-pushing `main`, rewriting history) still needs his explicit yes.
 - **Every texting feature works both ways.** 2026-11-20: "This should all
-  be 100% bidirectional." Build the PC-to-phone direction in the same piece
-  of work, or say up front which direction is missing and why.
+  be 100% bidirectional." The goal is the phone's texting on the PC; a
+  feature that can be seen but not done sends him back to the phone. Build
+  the PC-to-phone direction in the same piece of work, or say up front
+  which direction is missing and why, and name one-way gaps in the report.
 - **The app never becomes the phone's default SMS app.** 2026-11-20: "I
   don't want to make this the default phones texting app." Do not propose
   it, or features only the default app can do.
 - **Nothing built into Windows for phone functions without asking.**
-  2026-11-20: "I don't trust anything built into Windows natively." He has
-  since accepted Windows' own Bluetooth calling for phase 7 (DECISIONS.md,
+  2026-11-20: "the closer we get to cloning the phone on Windows the better
+  ... I don't trust anything built into Windows natively." He has since
+  accepted Windows' own Bluetooth calling for phase 7 (DECISIONS.md,
   "Calls"). Anything else of that kind (Phone Link and the like) is raised
-  with him first.
-- **Ask for a manual step once; a flat no is final.** He is glad to do
-  quick things only a person can do (tap a permission prompt, type a pairing
-  code, say what the screen shows) and wants to be asked rather than watch a
-  slow workaround. Do everything that can be done without him first, and do
-  not stack several asks in a row. When he refuses, do not ask again or
-  rephrase: find other evidence, record it in DECISIONS.md, and move on. He
-  refused the Wi-Fi-drop-mid-send check on his real phone for good.
-- **Hands off his number and his line.** Never send a text from his number,
-  place or answer a call, or disturb the phone's connectivity on your own
-  initiative. Permission prompts, pairing approval and the pairing code are
-  his to do.
+  with him first. Plain parts of Windows the app already uses (the WebView2
+  window, the taskbar dot, the Run key) were never in question.
+
+Working rules (the agent's reading):
+
+- **Ask for a manual step once, with the reason, after doing everything
+  possible without it.** On 2026-11-11 he offered to help with things only
+  a person at the desk can do or see quickly, rather than watch a slow
+  workaround. Do not stack several asks in a row ("You shouldn't be
+  limiting me like this", after several steps were handed back to him in
+  succession). Say when something he noticed helped.
+- **A flat no is final.** Of the Wi-Fi-drop-mid-send check on his real
+  phone: "I'm not gonna do. Ever." Do not ask again or rephrase: find other
+  evidence (emulator, logs, automated tests), record it in DECISIONS.md,
+  and move on.
+- **Hands off his number and his line.** "No, don't send", to a proposal to
+  send a text from his number. Never send a text from his number, place or
+  answer a call, or disturb the phone's connectivity on your own initiative.
+  Permission prompts, pairing approval and the pairing code are his to do.
+- **Dev builds may be installed on his devices when useful.** 2026-11-20:
+  "you can install the dev version whenever is most useful". Keep data and
+  pairing (section 2, "Updating the apps later") and say that it was done.
 - **His texts stay private.** When looking at his phone or the PC's store,
   work with ids, counts and flags. Never print a message body or a phone
   number, and never put either in the repository, which is public.
-- **Be blunt and plain.** He asked to be told directly whether his steering
-  helps. Reports are in plain language: what changed, what was checked on
+- **Reports are blunt, short and plain.** What changed, what was checked on
   real devices, what was not.
 - **Decisions already made** are in DECISIONS.md and are not reopened:
   signed releases wait until he wants to share the app, the Windows
@@ -213,22 +331,39 @@ CLAUDE.md.
   commits are normalised to LF, unless a file contains a lone carriage
   return. Then git treats it as binary and commits the CRLFs, which broke
   `tools/scripts/ci-emulator-test.sh` on CI once. Never let a script write a
-  bare `\r`.
+  bare `\r`. `.gitattributes` now keeps `*.sh` at LF.
+- `grep -c $'\r'` reports 0 even when a file has CRLF. Count carriage
+  returns on the raw bytes, and check what was committed with
+  `git cat-file -p HEAD:path`.
 - More than one session has worked in the same folder. Do not switch
   branches in a shared checkout; use `git worktree add` for a side branch.
   Commit with explicit paths, never `git add -A`, so another session's
-  unfinished files are not swept in. Pull with rebase before pushing.
-- Only push to `main` what is green on its own: every push to `main` runs
-  CI and publishes a build. The protocol rule (spec, schemas and fixtures
-  first, in their own commit) turns CI red until the code follows, so push
-  the two together.
-- CI also runs `cargo fmt --check` and `cargo clippy -- -D warnings` for
-  both Rust crates (`desktop/core`, `desktop/src-tauri`). Run them locally.
-- Waiting for CI: `gh run watch <id> --exit-status --interval 30`, and
+  unfinished files are not swept in. Pull with rebase before pushing. A
+  push from any session sharing the checkout carries every local commit on
+  `main`, so only commit there what is green on its own.
+- Every push to `main` runs CI and publishes a build. The protocol rule
+  (spec, schemas and fixtures first, in their own commit) turns CI red until
+  the code follows, so push the two together.
+- To prove something on CI without touching the branch or the index:
+  `GIT_INDEX_FILE=.git/tmp-index git read-tree HEAD`, `git add` the files
+  with the same variable set, `git write-tree`,
+  `git commit-tree <tree> -p HEAD -m ...`, then
+  `git push origin <commit>:refs/heads/ci/<name>` and open a draft pull
+  request.
+- CI also runs, in `desktop`: `cargo fmt --all --check`,
+  `cargo clippy --workspace --all-targets -- -D warnings` (the whole
+  workspace on the Windows job, the core alone on Linux), and
+  `npm run typecheck`. Run them locally before pushing.
+- Waiting for CI: `gh run watch <id> --exit-status --interval 30` (wrap it
+  in `timeout 590` where a tool limits commands to ten minutes), and
   failures as annotations with
   `gh api repos/mgelsinger/sms-bridge/commits/<sha>/check-runs`.
 - In shell heredocs, quotes and backticks inside embedded scripts get
-  mangled. Put such scripts in a file and run the file.
+  mangled ("unexpected EOF while looking for matching quote"; a backtick in
+  a double-quoted string runs as a command). Put such scripts in a file and
+  run the file.
+- PowerShell refuses unsigned scripts by default: run the ones in
+  `tools/dev` with `powershell -ExecutionPolicy Bypass -File <script>`.
 
 ## 7. Where things stood on 2026-12-05
 
@@ -236,8 +371,9 @@ STATUS.md is the source of truth; this is the short version.
 
 - Phases 0 to 4 are done and tagged. Phase 5 (default SMS app) is dropped.
   Phase 6 (calls over the bridge) is built and waiting for its desk
-  checklist, [CALLS-DESK.md](CALLS-DESK.md). Phase 7 (voice on the PC over
-  Bluetooth) is not started.
+  checklist, [CALLS-DESK.md](CALLS-DESK.md); `docs/PHASE-6.md` and the
+  `phase-6` tag follow when Part A passes on his hardware. Phase 7 (voice on
+  the PC over Bluetooth) is not started.
 - Built after phase 4, on `main`, tested by CI, not yet tried in real use:
   sending pictures and group replies (MMS), video and audio playback, saving
   attachments, contact photos, reactions both ways, starting group texts,

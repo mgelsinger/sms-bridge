@@ -4,8 +4,9 @@ Text from your Android phone's number on your Windows PC, over your own Wi-Fi.
 No cloud relay, no Google or Microsoft account, no telemetry.
 
 The phone runs a small service that reads and sends SMS through its own SIM.
-The Windows app pairs with it once (QR code plus a pinned certificate) and keeps
-a local copy of your conversations.
+The Windows app pairs with it once (a six-digit code, with the phone's
+certificate fingerprint compared on both screens and then pinned) and keeps a
+local copy of your conversations.
 
 **Status:** in daily use by its author since November 2026 on a Pixel
 (Android 17) and a Windows 11 PC. Texting, pictures, group texts, and search

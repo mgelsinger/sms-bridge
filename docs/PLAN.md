@@ -2,6 +2,11 @@
 
 Nov 8, 2026 - Mickey
 
+> This is the original brief, with later additions. Where it disagrees with
+> [STATUS.md](STATUS.md) or [DECISIONS.md](DECISIONS.md), those win. In
+> particular: phase 5 (default SMS app) was dropped on 2026-11-20, sending
+> MMS is built without it, and CLAUDE.md says when to stop for review.
+
 Build a self-hosted bridge that lets a Windows 11 PC send, receive, and reply to SMS and MMS from the phone number on an Android phone, over the local network, with no cloud relay and no Microsoft or Google account in the loop. Working name: **sms-bridge**. Hand this document to Claude Code as the project brief; the CLAUDE.md in the repo root holds the working rules.
 
 ## Goal and constraints

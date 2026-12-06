@@ -1,10 +1,11 @@
 # sms-bridge
 
 Self-hosted Android-to-Windows SMS bridge. The phone is the source of truth;
-the PC is a paired LAN client. Read docs/STATUS.md, then docs/PLAN.md, before
-any work. On a fresh clone or a new machine, read docs/HANDOFF.md first: it
-has the setup, the test rig, and the owner's standing preferences, which are
-as binding as the rules here.
+the PC is a paired LAN client. Before any work read docs/HANDOFF.md (setup,
+the test rig, and the owner's standing preferences, which are as binding as
+the rules here), then docs/STATUS.md, then docs/PLAN.md. PLAN.md is the
+original brief: where it disagrees with STATUS.md or docs/DECISIONS.md,
+those win.
 
 ## Non-negotiables
 - No network calls to anything but the paired phone. No telemetry, no update
@@ -18,7 +19,7 @@ as binding as the rules here.
 ## How to work
 - Work one phase at a time as defined in docs/PLAN.md. Finish the phase, run its
   acceptance checks, write a short docs/PHASE-N.md summary of what was built and
-  what was tested, and tag the commit `phase-N`.
+  what was tested. CI tags the commit that adds that file as `phase-N`.
 - Keep going into the next phase when CI can prove the gate (unit tests,
   emulator tests, Windows build). Stop and wait for review only when a gate
   needs the real phone or the real PC.
@@ -35,14 +36,22 @@ as binding as the rules here.
 ## Layout
 - protocol/   spec, JSON schemas, fixtures (shared by both apps' tests)
 - android/    Kotlin, Ktor, Compose. Build: `./gradlew assembleDebug`
-- desktop/    Tauri 2 (Rust) + React/TS. Build: `npm run tauri dev`
-- tools/      mock-phone server, adb scripts, release scripts
+- desktop/    Tauri 2 (Rust) + React/TS. Build: `npm run tauri dev`.
+              desktop/core is the Rust core and has the tests;
+              desktop/src-tauri is the Windows shell around it.
+- tools/      mock-phone server, CI helpers (ci/), install script (scripts/),
+              developer tools for driving the apps (dev/), calls-probe
 
 ## Commands
 - Protocol check:   `npm run protocol:check` (validates fixtures against schemas)
-- Android tests:    `./gradlew test` (JVM) and `./gradlew connectedCheck` (emulator)
-- Desktop tests:    `cargo test` in desktop/src-tauri and `npm test` in desktop
-- Install to phone: `tools/scripts/install.sh` (wraps adb install -r)
+- Android tests:    in android/, `./gradlew test` (JVM) and
+                    `./gradlew connectedCheck` (emulator only: check
+                    `adb devices` first and never run it with the real phone
+                    attached; it sends texts and uninstalls the app)
+- Desktop tests:    `cargo test -p sms-bridge-core` in desktop (after `npm ci`
+                    at the repo root, for the mock phone) and `npm test` in
+                    desktop
+- Install to phone: `tools/scripts/install.sh` (newest dev build, adb install -r)
 - Inject a text on the emulator: `adb emu sms send +15555550100 "hello"`
 
 ## Style

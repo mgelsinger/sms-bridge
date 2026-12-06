@@ -64,8 +64,10 @@ nothing but the paired phone.
 1. On the PC: Settings, Bluetooth & devices, Add device, Bluetooth, pick the
    phone, accept on both. If the phone asks about sharing contacts and call
    history, either answer is fine.
-2. Run `tools\calls-probe\target\release\calls-probe.exe` from the repo
-   folder, in a terminal.
+2. Build the probe if this PC has not built it yet (it is not in any
+   release): `cargo build --release` in `tools\calls-probe`, which needs
+   Rust. Then run `tools\calls-probe\target\release\calls-probe.exe` from
+   the repo folder, in a terminal.
 3. Call the phone from another phone. Wait for a `CALL ringing` line. Type
    `a` and Enter. Talk. Type `e` and Enter.
 4. Type `d`, a space, a number of your choosing, Enter. Talk. Type `pc` then
