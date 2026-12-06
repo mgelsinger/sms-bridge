@@ -2,7 +2,9 @@
 
 Self-hosted Android-to-Windows SMS bridge. The phone is the source of truth;
 the PC is a paired LAN client. Read docs/STATUS.md, then docs/PLAN.md, before
-any work.
+any work. On a fresh clone or a new machine, read docs/HANDOFF.md first: it
+has the setup, the test rig, and the owner's standing preferences, which are
+as binding as the rules here.
 
 ## Non-negotiables
 - No network calls to anything but the paired phone. No telemetry, no update
@@ -10,7 +12,8 @@ any work.
 - TLS everywhere, fingerprint pinned on the PC. Never add a "skip verification"
   option, even for development. Use tools/mock-phone with its own test cert.
 - Message bodies never appear in logs at the default level.
-- Do not make the app the default SMS handler unless the task says phase 5.
+- Do not make the app the default SMS handler. Phase 5 was dropped by the
+  owner on 2026-11-20 (docs/DECISIONS.md, "Not the default SMS app").
 
 ## How to work
 - Work one phase at a time as defined in docs/PLAN.md. Finish the phase, run its

@@ -7,10 +7,13 @@ The phone runs a small service that reads and sends SMS through its own SIM.
 The Windows app pairs with it once (QR code plus a pinned certificate) and keeps
 a local copy of your conversations.
 
-**Status:** early development. Reading, receiving, and sending work end to end
-in CI (Android emulator, mock phone, Windows build). Next is a check on real
-hardware: [docs/DESK-CHECKLIST.md](docs/DESK-CHECKLIST.md). See
-[docs/PLAN.md](docs/PLAN.md) for the roadmap.
+**Status:** in daily use by its author since November 2026 on a Pixel
+(Android 17) and a Windows 11 PC. Texting, pictures, group texts, and search
+work; calls from the PC are built and waiting for their check on real
+hardware. [docs/STATUS.md](docs/STATUS.md) has the current state,
+[docs/PLAN.md](docs/PLAN.md) the roadmap, and
+[docs/HANDOFF.md](docs/HANDOFF.md) how to set up a machine and pick the work
+up from a fresh clone.
 
 ## Installing a dev build
 

@@ -2,9 +2,19 @@
 
 Read this first in a new session. Update it whenever the state below changes.
 
-Last updated: 2026-11-20.
+Last updated: 2026-12-05.
 
 ## Where things stand
+
+- 2026-12-05: the development PC is being migrated. Everything that lived
+  only on it (working notes, the test rig's know-how, the owner's standing
+  preferences) is now in [HANDOFF.md](HANDOFF.md), which also says how to
+  reinstall and pair again. No code changed between 2026-11-20 and this
+  date. After the migration the PC needs the installer from the newest dev
+  build and a new pairing; the old PC's entry on the phone is then revoked,
+  and adb Wireless debugging has to be paired with the new PC before an
+  agent can reach the phone again. The device details below describe the
+  state before the migration.
 
 - Phases 0 to 3 are done and tagged. Phases 2 and 3 passed on Mickey's own
   hardware (Pixel 9 Pro Fold, Android 17, and his Windows PC); results and
