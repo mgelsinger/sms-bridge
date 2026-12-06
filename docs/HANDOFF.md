@@ -24,14 +24,16 @@ On GitHub (`mgelsinger/sms-bridge`, public, default branch `main`):
   was written.
 - Tags `phase-0` to `phase-4`. CI sets `phase-N` on the commit that adds
   `docs/PHASE-N.md`.
-- A prerelease `dev-<sha>` for every green push to `main`. The Windows
-  installer (`SMS-Bridge-dev-<sha>-setup.exe`) and the phone app
-  (`sms-bridge-dev-<sha>.apk`) are added by two separate CI runs, so the
-  newest entry can show only the installer for some minutes, or for good if
-  the emulator tests failed. Use the newest entry that lists the file you
-  need. All are prereleases, so there is no "latest" release and
-  `gh release view` needs the tag. These builds are how the apps reach the
-  devices; nothing has to be built locally to reinstall.
+- A prerelease `dev-<sha>` for every build: the Windows installer
+  (`SMS-Bridge-dev-<sha>-setup.exe`) and the phone app
+  (`sms-bridge-dev-<sha>.apk`). Until 2026-12-06 GitHub Actions made one for
+  every green push to `main`, the two files in two separate runs, so an
+  older entry can carry only the installer. Since then they are built and
+  uploaded from the developer's machine (section 3, "Without GitHub
+  Actions"). Use the newest entry that lists the file you need. All are
+  prereleases, so there is no "latest" release and `gh release view` needs
+  the tag. These builds are how the apps reach the devices; nothing has to
+  be built to reinstall.
 - The abandoned Android 17 CI experiment (DECISIONS.md, "Phase 4") is not on
   any branch. Its workflow is still fetchable:
   `git fetch origin refs/pull/10/head`.
@@ -183,8 +185,44 @@ cd ../android && ./gradlew testDebugUnitTest   # phone JVM tests
 Every one of the device-free commands above was run green from a fresh
 clone on 2026-12-05.
 
-Most work needs no devices at all: CI builds both apps, runs the JVM tests,
-the emulator tests and the Windows build, and publishes the dev build.
+### Without GitHub Actions
+
+On 2026-12-06 the owner ran out of GitHub Actions minutes. The last runs
+that completed were green, on d56c1b7. The workflows are still in
+`.github/workflows` and describe what must pass, but do not count on them
+running. [tools/scripts/local-ci.sh](../tools/scripts/local-ci.sh) does the
+same work on the developer's machine, from Git Bash on Windows:
+
+```sh
+tools/scripts/local-ci.sh                # check: every test and lint that needs no device
+tools/scripts/local-ci.sh emulator       # the phone app's end-to-end tests, on a running emulator
+tools/scripts/local-ci.sh build          # the .apk and the -setup.exe into build/dev-<sha>/
+tools/scripts/local-ci.sh publish        # upload them as the prerelease dev-<sha>, set phase tags
+```
+
+- "Green" now means `local-ci.sh check emulator` passed on the commit. Run
+  it before pushing, and say in the report that it was run locally.
+- `emulator` needs the emulator started first (`emulator -avd smsbridge34`)
+  and refuses to run if anything that is not an emulator is attached to adb.
+- `build` needs a clean tree: a dev build is named after its commit. The
+  installer is built on Windows only. `publish` needs the commit on
+  `origin/main` and the GitHub CLI.
+- Version codes: CI used its run number (80 at dev-d56c1b7). Local builds
+  use 1000 plus the number of commits, which is higher and grows with every
+  commit, so each build installs over the last. If Actions ever builds
+  again, give `versionCode` in `android/app/build.gradle.kts` an offset
+  above the last local build, or the phone refuses CI's builds as a
+  downgrade.
+- A push still starts the workflows if Actions is switched on. While there
+  are no minutes they only fail; end the commit message with `[skip ci]` to
+  keep them from starting.
+
+All four steps were run on 2026-12-06 on the old machine: `check` and
+`emulator` (10 of 10) passed, and the build of the commit that added the
+script was published with `publish`.
+
+Most work still needs no real devices: the mock phone, the JVM tests and
+the emulator cover everything but the owner's phone and carrier.
 
 Local Android builds: set `GITHUB_RUN_NUMBER` to a number at least as high
 as the installed build's version code (9000 worked), or installing over a CI
@@ -341,10 +379,12 @@ Working rules (the agent's reading):
   unfinished files are not swept in. Pull with rebase before pushing. A
   push from any session sharing the checkout carries every local commit on
   `main`, so only commit there what is green on its own.
-- Every push to `main` runs CI and publishes a build. The protocol rule
-  (spec, schemas and fixtures first, in their own commit) turns CI red until
-  the code follows, so push the two together.
-- To prove something on CI without touching the branch or the index:
+- Only push to `main` what passes `tools/scripts/local-ci.sh` (while
+  Actions ran, every push ran CI and published a build). The protocol rule
+  (spec, schemas and fixtures first, in their own commit) fails the checks
+  until the code follows, so push the two together.
+- When GitHub Actions is available again, to prove something on CI without
+  touching the branch or the index:
   `GIT_INDEX_FILE=.git/tmp-index git read-tree HEAD`, `git add` the files
   with the same variable set, `git write-tree`,
   `git commit-tree <tree> -p HEAD -m ...`, then

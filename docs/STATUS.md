@@ -2,7 +2,7 @@
 
 Read this first in a new session. Update it whenever the state below changes.
 
-Last updated: 2026-12-05.
+Last updated: 2026-12-06.
 
 ## Where things stand
 
@@ -80,13 +80,17 @@ Last updated: 2026-12-05.
 
 ## How this repo is worked
 
-- Every green push to `main` publishes a prerelease named `dev-<sha>` with the
-  APK and the Windows installer. Install from those, not from local builds,
-  unless you are debugging.
-- Android cannot always be built where the agent runs. CI builds it, runs JVM
-  tests, and runs `EmulatorEndToEndTest` on an API 34 emulator. CI failures
-  are posted as check-run annotations (`tools/ci/annotate.mjs`,
-  `tools/ci/junit-summary.mjs`), readable with
+- GitHub Actions is not available since 2026-12-06: the owner ran out of
+  Actions minutes. `tools/scripts/local-ci.sh` runs the same checks,
+  emulator tests, builds and release upload on the developer's machine
+  (HANDOFF.md, section 3, "Without GitHub Actions"). A change is green when
+  `local-ci.sh check emulator` passes; `build` and `publish` then make the
+  prerelease `dev-<sha>` with the APK and the Windows installer. Install
+  from those releases unless you are debugging.
+- While Actions ran (until d56c1b7), every green push to `main` published
+  that prerelease by itself, and CI failures were posted as check-run
+  annotations (`tools/ci/annotate.mjs`, `tools/ci/junit-summary.mjs`),
+  readable with
   `gh api repos/mgelsinger/sms-bridge/commits/<sha>/check-runs`.
 - The desktop core (`desktop/core`) builds and tests on any OS. Its
   integration tests start `tools/mock-phone`, so run `npm ci` at the repo

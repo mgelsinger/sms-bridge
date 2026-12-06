@@ -22,7 +22,9 @@ those win.
   what was tested. CI tags the commit that adds that file as `phase-N`.
 - Keep going into the next phase when CI can prove the gate (unit tests,
   emulator tests, Windows build). Stop and wait for review only when a gate
-  needs the real phone or the real PC.
+  needs the real phone or the real PC. GitHub Actions is not available since
+  2026-12-06 (out of minutes): `tools/scripts/local-ci.sh` is CI until it
+  is, and "green" means it passed locally.
 - Before adding a dependency, state what it is for and why the standard library
   or an existing dependency does not cover it. Prefer fewer, well-known crates
   and libraries.
@@ -51,6 +53,8 @@ those win.
 - Desktop tests:    `cargo test -p sms-bridge-core` in desktop (after `npm ci`
                     at the repo root, for the mock phone) and `npm test` in
                     desktop
+- All checks, as CI ran them: `tools/scripts/local-ci.sh` (add `emulator`,
+                    `build`, `publish`; see docs/HANDOFF.md, section 3)
 - Install to phone: `tools/scripts/install.sh` (newest dev build, adb install -r)
 - Inject a text on the emulator: `adb emu sms send +15555550100 "hello"`
 

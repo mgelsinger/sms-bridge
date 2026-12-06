@@ -20,3 +20,9 @@ Thumbs.db
 !android/app/dev-debug.keystore
 # Agent tooling (worktrees, local settings)
 .claude/
+# Logs written by tools/scripts/ci-emulator-test.sh and the CI steps
+/emulator.log
+/emulator-logcat.txt
+/emulator-build.log
+/android.log
+/ci.log
