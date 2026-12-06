@@ -22,8 +22,9 @@ On GitHub (`mgelsinger/sms-bridge`, public, default branch `main`):
 - All source, tests, the protocol spec with its schemas and fixtures, and the
   docs. There was no unpushed commit, stash, or local-only branch when this
   was written.
-- Tags `phase-0` to `phase-4`. CI sets `phase-N` on the commit that adds
-  `docs/PHASE-N.md`.
+- Tags `phase-0` to `phase-4`. `tools/scripts/local-ci.sh publish` sets
+  `phase-N` on the commit that adds `docs/PHASE-N.md` (CI did until
+  2026-12-06).
 - A prerelease `dev-<sha>` for every build: the Windows installer
   (`SMS-Bridge-dev-<sha>-setup.exe`) and the phone app
   (`sms-bridge-dev-<sha>.apk`). Until 2026-12-06 GitHub Actions made one for
@@ -61,11 +62,9 @@ Never on GitHub, on purpose:
 - Any release signing key. None exists: signed releases were deferred
   (STATUS.md, "Signed releases").
 
-What no document can hold: the owner's GitHub sign-in (password, second
-factor, recovery codes). The logins saved on a PC (`gh`, Git Credential
-Manager) go with that PC. On a new one, `gh auth login` and a browser
-sign-in bring them back, so the second factor and the recovery codes must
-exist somewhere other than the old PC.
+What no document can hold: the GitHub sign-in. Logins saved on a PC (`gh`,
+Git Credential Manager) go with that PC; on a new one, `gh auth login` and a
+browser sign-in bring them back.
 
 ## 2. Getting the apps running again
 
@@ -97,8 +96,7 @@ New or wiped PC:
    agent needs it again.
 7. If the old PC or its drive is leaving the owner's hands, erase it
    properly (Windows "Reset this PC", Remove everything, Clean data). It
-   holds a copy of every text in the clear and, until step 4, a working
-   pairing token.
+   holds the local message store and, until step 4, a working pairing.
 
 What does not come back on a new PC, because it was that PC's own: pinned
 and muted conversations, drafts, texts scheduled for later, and which
@@ -123,8 +121,11 @@ New or wiped phone:
    notifications. Android treats SMS access as a restricted setting for
    sideloaded apps: if it refuses, open App info, the three-dot menu, "Allow
    restricted settings", go back and grant again. Tap **Allow background use** and accept.
-3. Tap **Turn on**, then pair the PC as above. On the PC, the old pairing is
-   refused; choose Unpair in the status menu and pair again.
+3. Tap **Turn on**, then pair the PC as above. The PC cannot use the old
+   pairing with a new phone: it shows "Phone identity changed. Pair again."
+   if the new phone took the old one's address, and otherwise keeps showing
+   "Phone unreachable, retrying in N s". Either way open the ••• menu beside
+   the connection status, choose "Unpair…", confirm, and pair again.
 4. In Google Messages, RCS chats stay off (DECISIONS.md, "RCS"), or texts
    sent as RCS never reach the bridge.
 
@@ -147,8 +148,9 @@ Needed:
 
 - Git, and the GitHub CLI (`gh auth login`) for releases and CI results.
 - Node.js 22.
-- Rust, stable toolchain (1.82 or newer), with the MSVC build tools on
-  Windows. WebView2 is part of Windows 11.
+- Rust, stable toolchain (1.90 or newer: the Tauri crates pinned in
+  `desktop/Cargo.lock` require it), with the MSVC build tools on Windows.
+  WebView2 is part of Windows 11.
 - For Android work: a JDK (CI uses 17; 21 also worked) with `JAVA_HOME`
   pointing at it, and the Android SDK with `ANDROID_HOME` pointing at it
   (normally `%LOCALAPPDATA%\Android\Sdk`). `adb` and `emulator` are not on
@@ -200,14 +202,16 @@ tools/scripts/local-ci.sh build          # the .apk and the -setup.exe into buil
 tools/scripts/local-ci.sh publish        # upload them as the prerelease dev-<sha>, set phase tags
 ```
 
-- "Green" now means `local-ci.sh check emulator` passed on the commit. Run
-  it before pushing, and say in the report that it was run locally.
+- "Green" now means `local-ci.sh check emulator` passed on the commit with
+  nothing listed under "NOT RUN on this machine" (the script exits with
+  code 3 when it had to skip something). Run it before pushing, and say in
+  the report that it was run locally and what was not run.
 - `emulator` needs the emulator started first (`emulator -avd smsbridge34`)
   and refuses to run if anything that is not an emulator is attached to adb.
 - `build` needs a clean tree: a dev build is named after its commit. The
   installer is built on Windows only. `publish` needs the commit on
   `origin/main` and the GitHub CLI.
-- Version codes: CI used its run number (80 at dev-d56c1b7). Local builds
+- Version codes: CI used its run number (83 at dev-d56c1b7). Local builds
   use 1000 plus the number of commits, which is higher and grows with every
   commit, so each build installs over the last. If Actions ever builds
   again, give `versionCode` in `android/app/build.gradle.kts` an offset
@@ -224,10 +228,16 @@ script was published with `publish`.
 Most work still needs no real devices: the mock phone, the JVM tests and
 the emulator cover everything but the owner's phone and carrier.
 
-Local Android builds: set `GITHUB_RUN_NUMBER` to a number at least as high
-as the installed build's version code (9000 worked), or installing over a CI
-build fails as a downgrade. To instrument the installed app with a locally
-built test APK, set it equal to the installed version code.
+Local Android builds: use `tools/scripts/local-ci.sh build`, which sets the
+version code (1000 plus the commit count). Do not set `GITHUB_RUN_NUMBER`
+yourself for anything that goes onto the real phone: a higher number there
+makes every later build fail as a downgrade. On the emulator only, to
+instrument the installed app with a locally built test APK, set it equal to
+the installed version code.
+
+On Windows, clone into a short path (for example `C:\src\sms-bridge`). In a
+deep folder the installer build fails with `LNK1104: cannot open file`,
+because paths under `desktop\target` pass 260 characters.
 
 ## 4. The test rig, and what it taught
 
@@ -268,8 +278,10 @@ Driving the installed Windows app without a person:
   `wait`, `click`, and `eval` expressions that return ids, counts and flags.
   `window.__TAURI_INTERNALS__.invoke('app_state')` returns the connection
   state.
-- A `window.confirm` (Unpair) blocks the page. Evaluate
-  `window.confirm = () => true` first, or ask the person to click.
+- A `window.confirm` (Unpair) blocks the page. Against the emulator or the
+  mock phone, evaluate `window.confirm = () => true` first. On the owner's
+  PC, Unpair deletes his stored conversations, pins, mutes and scheduled
+  texts: it is his click. So are Send, Call and Answer.
 - "Connected" means the app shows Connected, or the phone logged `/threads`
   and `/contacts` with no `WS closed` after them. An open TCP connection is
   not proof.
@@ -295,9 +307,14 @@ The real phone, without a USB data cable (adb Wireless debugging):
   committed dev key. `run-as ... content query` is blocked.
 - Never run Gradle's connected tests while the real phone is attached to
   adb. Gradle runs them on every attached device, they send texts, and they
-  uninstall the app. adb also reconnects to a paired phone by itself. Let CI
-  run them, or start the adb server with `ADB_MDNS=0` and confirm that
-  `adb devices` lists only the emulator.
+  uninstall the app. adb also reconnects to a paired phone by itself. Run
+  them with `tools/scripts/local-ci.sh emulator`, which starts adb with
+  `ADB_MDNS=0` and refuses to go on unless only emulators are attached.
+  Plain `./gradlew connectedCheck` fails anyway: the tests wait for texts
+  and calls that `tools/scripts/ci-emulator-test.sh` injects from the host.
+- Read the phone app's log with `adb logcat -d -s SmsBridge:I`. Each request
+  line ends with its status and "in N ms"; the log never holds message
+  content. The same lines are on the app's main screen under Recent events.
 - On that phone, while it dozes, every provider query costs 70 to 400 ms.
   Count queries; anything per conversation or per message is a problem.
 
@@ -314,8 +331,10 @@ His decisions:
 - **Everything goes to `main` and is pushed.** 2026-11-20: "this isn't
   going to some high-end company for production or something. I would like
   everything to pretty much always be merged into main and pushed. We can
-  work out bugs as we run into them." A branch or draft pull request is
-  fine to prove a risky change on CI, and is merged as soon as it passes.
+  work out bugs as we run into them." Push finished work without asking
+  first once the local checks pass (`tools/scripts/local-ci.sh`); do not
+  stop to ask whether to merge. A side branch is fine for a risky change,
+  and is merged as soon as it passes.
   Say what was not verified on his real devices. Destructive git
   (force-pushing `main`, rewriting history) still needs his explicit yes.
 - **Every texting feature works both ways.** 2026-11-20: "This should all
@@ -325,29 +344,37 @@ His decisions:
   which direction is missing and why, and name one-way gaps in the report.
 - **The app never becomes the phone's default SMS app.** 2026-11-20: "I
   don't want to make this the default phones texting app." Do not propose
-  it, or features only the default app can do.
+  it, or features only the default app can do. If one comes up (marking
+  read or deleting on the phone, blocking, the restricted MMS rows), say it
+  needs the default role and move on, or look for a route that does not
+  (DECISIONS.md, "Not the default SMS app").
 - **Nothing built into Windows for phone functions without asking.**
   2026-11-20: "the closer we get to cloning the phone on Windows the better
   ... I don't trust anything built into Windows natively." He has since
   accepted Windows' own Bluetooth calling for phase 7 (DECISIONS.md,
   "Calls"). Anything else of that kind (Phone Link and the like) is raised
   with him first. Plain parts of Windows the app already uses (the WebView2
-  window, the taskbar dot, the Run key) were never in question.
+  window, the taskbar dot, the Run key) he has not questioned.
 
 Working rules (the agent's reading):
 
 - **Ask for a manual step once, with the reason, after doing everything
   possible without it.** On 2026-11-11 he offered to help with things only
   a person at the desk can do or see quickly, rather than watch a slow
-  workaround. Do not stack several asks in a row ("You shouldn't be
-  limiting me like this", after several steps were handed back to him in
-  succession). Say when something he noticed helped.
-- **A flat no is final.** Of the Wi-Fi-drop-mid-send check on his real
-  phone: "I'm not gonna do. Ever." Do not ask again or rephrase: find other
+  workaround. Do not stack several asks in a row (he objected when several
+  steps were handed back to him in succession). He asked to be told bluntly
+  whether his steering helps: say when something he noticed helped, and say
+  when a pause is deliberate so the window does not look stuck. Quick
+  things he has done gladly: tapping a permission prompt, typing a pairing
+  code, clicking a native dialog, confirming that a pop-up appeared, reading
+  the phone's screen, sending a text himself.
+- **A flat no is final.** He declined the Wi-Fi-drop-mid-send check on his
+  real phone for good (DECISIONS.md, "Phase 3 gate"). Do not ask again or
+  rephrase: find other
   evidence (emulator, logs, automated tests), record it in DECISIONS.md,
   and move on.
-- **Hands off his number and his line.** "No, don't send", to a proposal to
-  send a text from his number. Never send a text from his number, place or
+- **Hands off his number and his line.** He refused a proposal to send a
+  text from his number. Never send a text from his number, place or
   answer a call, or disturb the phone's connectivity on your own initiative.
   Permission prompts, pairing approval and the pairing code are his to do.
 - **Dev builds may be installed on his devices when useful.** 2026-11-20:
@@ -427,6 +454,9 @@ STATUS.md is the source of truth; this is the short version.
   checklist.
 - Three Dependabot pull requests were open (#13 cargo, #14 npm, #15 gradle).
   Earlier grouped ones were toolchain migrations with red CI and were
-  closed; check CI before merging any.
-- The branch `worktree-features-media` on GitHub is fully contained in
-  `main` and can be deleted.
+  closed; these three were red on CI on 2026-12-01, so run
+  `tools/scripts/local-ci.sh check emulator` on a branch before merging it.
+- The branch `worktree-features-media` on GitHub was rebased onto `main`,
+  not merged: each of its commits has an identical patch on `main`. GitHub
+  shows it as ahead; delete it with
+  `git push origin --delete worktree-features-media`.

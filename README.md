@@ -18,7 +18,7 @@ up from a fresh clone.
 
 ## Installing a dev build
 
-Every green build of `main` is published under
+Builds of `main` that pass the checks are published under
 [Releases](https://github.com/mgelsinger/sms-bridge/releases) as "Dev build".
 
 - **Phone:** open the `.apk` from the release on the phone and install it.

@@ -65,7 +65,7 @@ tag="dev-$sha"
 out="$ROOT/build/$tag"
 
 # Dev builds must keep counting upwards or Android refuses them as a downgrade. CI used
-# its run number (80 at dev-d56c1b7). Local builds use 1000 plus the number of commits,
+# its run number (83 at dev-d56c1b7). Local builds use 1000 plus the number of commits,
 # which is always higher and grows with every commit. If CI ever builds again, give
 # versionCode in android/app/build.gradle.kts an offset above the last local build.
 version_code() { echo $((1000 + $(git rev-list --count HEAD))); }
@@ -116,7 +116,9 @@ if [ "$want_emulator" = 1 ]; then
   adb kill-server >/dev/null 2>&1 || true
   adb start-server >/dev/null 2>&1
   sleep 3
-  devices=$(adb devices | awk 'NR > 1 && $2 == "device" { print $1 }' | tr -d '\r')
+  # Every entry adb lists, whatever its state: a phone still "offline" or "authorizing"
+  # now could be ready by the time the tests start.
+  devices=$(adb devices | tr -d '\r' | awk 'NR > 1 && NF >= 2 { print $1 }')
   if [ -z "$devices" ]; then
     echo "No emulator is running. Start one first: emulator -avd smsbridge34" >&2
     exit 1
@@ -130,6 +132,13 @@ if [ "$want_emulator" = 1 ]; then
         ;;
     esac
   done
+  ready=$(adb devices | tr -d '\r' | awk 'NR > 1 && $2 == "device" { print $1 }')
+  if [ "$(echo "$ready" | grep -c .)" -ne 1 ]; then
+    echo "Expected exactly one emulator that is ready, found: ${ready:-none}" >&2
+    exit 1
+  fi
+  # Pin everything to that emulator, so nothing that attaches later is used.
+  export ANDROID_SERIAL="$ready"
   (cd android && ./gradlew --no-daemon assembleDebug assembleDebugAndroidTest)
   bash tools/scripts/ci-emulator-test.sh
 fi
@@ -215,5 +224,8 @@ fi
 if [ "${#skipped[@]}" -gt 0 ]; then
   say "NOT RUN on this machine"
   for s in "${skipped[@]}"; do echo "  - $s"; done
+  say "done, with steps skipped: ${*:-check}"
+  # Not a pass: whoever reads only the exit code must not take this for green.
+  exit 3
 fi
 say "done: ${*:-check}"

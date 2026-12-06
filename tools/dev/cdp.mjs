@@ -26,7 +26,8 @@
 // message bodies and phone numbers included, so it is refused unless CDP_ALLOW_TEXT=1
 // is set, and that is for a window showing emulator or mock-phone data only. On the
 // real PC use `state`, `wait`, `click`, and `eval` expressions that return ids,
-// counts and flags.
+// counts and flags. On the real PC never click Send, Call, Answer or Unpair, and never
+// type into the message box: texts and calls from his number are his to make.
 import { readFileSync } from "node:fs";
 
 const PORT = process.env.CDP_PORT ?? "9223";

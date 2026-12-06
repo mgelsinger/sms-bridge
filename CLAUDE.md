@@ -19,7 +19,8 @@ those win.
 ## How to work
 - Work one phase at a time as defined in docs/PLAN.md. Finish the phase, run its
   acceptance checks, write a short docs/PHASE-N.md summary of what was built and
-  what was tested. CI tags the commit that adds that file as `phase-N`.
+  what was tested. `tools/scripts/local-ci.sh publish` tags the commit that
+  adds that file as `phase-N` (CI did this while Actions ran).
 - Keep going into the next phase when CI can prove the gate (unit tests,
   emulator tests, Windows build). Stop and wait for review only when a gate
   needs the real phone or the real PC. GitHub Actions is not available since
@@ -46,10 +47,12 @@ those win.
 
 ## Commands
 - Protocol check:   `npm run protocol:check` (validates fixtures against schemas)
-- Android tests:    in android/, `./gradlew test` (JVM) and
-                    `./gradlew connectedCheck` (emulator only: check
-                    `adb devices` first and never run it with the real phone
-                    attached; it sends texts and uninstalls the app)
+- Android tests:    in android/, `./gradlew test` (JVM). Emulator tests:
+                    `tools/scripts/local-ci.sh emulator` from the repo root.
+                    Plain `./gradlew connectedCheck` fails: the tests wait
+                    for texts and calls that ci-emulator-test.sh injects.
+                    Emulator only, never with the real phone attached: they
+                    send texts and uninstall the app
 - Desktop tests:    `cargo test -p sms-bridge-core` in desktop (after `npm ci`
                     at the repo root, for the mock phone) and `npm test` in
                     desktop

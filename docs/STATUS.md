@@ -1,6 +1,7 @@
 # Status
 
-Read this first in a new session. Update it whenever the state below changes.
+Read this after [HANDOFF.md](HANDOFF.md) in a new session. Update it
+whenever the state below changes.
 
 Last updated: 2026-12-06.
 
@@ -9,14 +10,15 @@ Last updated: 2026-12-06.
 - 2026-12-05: the development PC is being migrated. Everything that lived
   only on it (working notes, the test rig's know-how, the owner's standing
   preferences) is now in [HANDOFF.md](HANDOFF.md), which also says how to
-  reinstall and pair again. No code changed between 2026-11-20 and this
+  reinstall and pair again. No app code changed between 2026-11-20 and this
   date. After the migration the PC needs the installer from the newest dev
   build and a new pairing; the old PC's entry on the phone is then revoked,
   and adb Wireless debugging has to be paired with the new PC before an
   agent can reach the phone again. The device details below describe the
   state before the migration.
 
-- Phases 0 to 3 are done and tagged. Phases 2 and 3 passed on Mickey's own
+- Phases 0 to 4 are done and tagged (phase 4: further down). Phases 2 and 3
+  passed on Mickey's own
   hardware (Pixel 9 Pro Fold, Android 17, and his Windows PC); results and
   what was found on the way are in [PHASE-2.md](PHASE-2.md) and
   [PHASE-3.md](PHASE-3.md).
@@ -25,8 +27,9 @@ Last updated: 2026-12-06.
   the PC on dev-af5621c since 2026-11-20 (store at step 7), which is gone
   with the old PC;
   the phone on dev-515ffc0 since 2026-11-20 (the companion link), which
-  stays as it is. The newest release, dev-8660280, is the same code as both
-  (only docs changed after them). Earlier builds: dev-fcd3328, dev-a04794c,
+  stays as it is. The newest release, dev-022ec8c (built locally, version
+  code 1093), is the same app code as both (only docs and tools changed
+  after them). The last one built by CI is dev-d56c1b7. Earlier builds: dev-fcd3328, dev-a04794c,
   dev-969c085 and dev-0351f88 on 2026-11-20, dev-5e591cf from 2026-11-11. Texts arrive overnight with the taskbar dot; texts sent
   from the PC go out once.
 - Mickey will not run the Wi-Fi-drop-mid-send check on his real phone. It is
@@ -107,10 +110,13 @@ Last updated: 2026-12-06.
   scheduled texts when the same phone is paired again (today the only way
   back is Unpair, which deletes them; HANDOFF.md, section 2); with a
   regression test. (2) The three open Dependabot pull requests (#13 cargo,
-  #14 npm, #15 gradle): merge what CI passes, close what is a toolchain
-  migration. (3) PLAN.md asks for `cargo audit` and a Gradle dependency
-  check in CI; neither workflow has them. (4) Delete the merged branch
-  `worktree-features-media` on GitHub. Everything else waits for the owner
+  #14 npm, #15 gradle): CI was red on each on 2026-12-01 and cannot run
+  again. Check each out in a worktree, run
+  `tools/scripts/local-ci.sh check emulator`, merge what passes, close what
+  is a toolchain migration. (3) PLAN.md asks for `cargo audit` and a Gradle
+  dependency check; neither the workflows nor local-ci.sh have them.
+  (4) Delete the branch `worktree-features-media` on GitHub (its commits are
+  on `main` as rebased copies). Everything else waits for the owner
   at his desk (below, and [CALLS-DESK.md](CALLS-DESK.md)).
 - Phase 6 closes (`docs/PHASE-6.md`, and with it the `phase-6` tag) when
   Part A of CALLS-DESK.md passes on his hardware. The PC window's call

@@ -13,6 +13,19 @@ if (-not $adb -and $env:ANDROID_HOME) { $adb = Join-Path $env:ANDROID_HOME "plat
 if (-not $adb -or -not (Test-Path $adb)) { $adb = "$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe" }
 if (-not (Test-Path $adb)) { Write-Output "adb not found. Put it on PATH or set ANDROID_HOME."; exit 1 }
 
+# Emulator only, and enforced: work out which device adb would talk to and refuse
+# anything that is not an emulator.
+if ($cmd -in 'texts', 'tap', 'shot') {
+    $target = $env:ANDROID_SERIAL
+    if (-not $target) {
+        $attached = @(& $adb devices | Select-Object -Skip 1 | Where-Object { $_ -match '^\S+\s+\S+' } | ForEach-Object { ($_ -split '\s+')[0] })
+        if ($attached.Count -ne 1) { Write-Output "Expected exactly one attached device, found $($attached.Count). Set ANDROID_SERIAL to the emulator."; exit 1 }
+        $target = $attached[0]
+        $env:ANDROID_SERIAL = $target
+    }
+    if ($target -notlike 'emulator-*') { Write-Output "Refused: '$target' is not an emulator. This tool reads and taps the screen, which on the real phone is the owner's to do."; exit 1 }
+}
+
 function Get-Nodes {
     & $adb shell uiautomator dump /sdcard/ui.xml 2>&1 | Out-Null
     $raw = (& $adb exec-out cat /sdcard/ui.xml) -join ''
